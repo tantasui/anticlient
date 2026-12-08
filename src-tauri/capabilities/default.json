@@ -20,6 +20,10 @@
     "allow-load-session-transcript",
     "allow-paste-clipboard-image",
     "allow-write-clipboard-text",
-    "allow-list-slash-skills"
+    "allow-list-slash-skills",
+    "allow-agy-sign-in-start",
+    "allow-agy-sign-in-submit-code",
+    "allow-agy-sign-in-cancel",
+    "allow-open-sign-in-page"
   ]
 }

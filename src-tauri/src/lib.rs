@@ -11,6 +11,7 @@ pub fn run() {
     let build_result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
+        .manage(agy::auth::AuthState::default())
         .invoke_handler(tauri::generate_handler![
             commands::start_agy_session,
             commands::send_agy_message,
@@ -23,6 +24,10 @@ pub fn run() {
             commands::paste_clipboard_image,
             commands::write_clipboard_text,
             commands::list_slash_skills,
+            commands::agy_sign_in_start,
+            commands::agy_sign_in_submit_code,
+            commands::agy_sign_in_cancel,
+            commands::open_sign_in_page,
         ])
         .build(tauri::generate_context!());
 
@@ -37,9 +42,8 @@ pub fn run() {
     app.run(|app_handle, event| {
         if let tauri::RunEvent::Exit = event {
             let state = app_handle.state::<AppState>().inner().clone();
-            let _ = tauri::async_runtime::block_on(async move {
-                state.stop_active_session().await
-            });
+            let _ =
+                tauri::async_runtime::block_on(async move { state.stop_active_session().await });
         }
     });
 }

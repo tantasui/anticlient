@@ -2,6 +2,7 @@ use crate::agy::attachments::{
     file_uri_to_path, is_supported_image_path, save_base64_image, save_raw_image_bytes,
     stage_disk_image, ImageAttachment,
 };
+use crate::agy::auth::{open_sign_in_url, start_sign_in, AuthEvent, AuthState};
 use crate::agy::config::SessionConfig;
 use crate::agy::events::AgyEvent;
 use crate::agy::process::{spawn_session, AppState};
@@ -28,10 +29,7 @@ pub async fn start_agy_session(
 }
 
 #[tauri::command]
-pub async fn send_agy_message(
-    payload: Value,
-    state: State<'_, AppState>,
-) -> Result<(), String> {
+pub async fn send_agy_message(payload: Value, state: State<'_, AppState>) -> Result<(), String> {
     state
         .inner()
         .send_ndjson(&payload)
@@ -93,6 +91,36 @@ pub async fn list_slash_skills(workspace: Option<String>) -> Vec<SkillEntry> {
     list_skills(workspace).await
 }
 
+/// Starts `agy`'s sign-in flow; progress arrives on `on_event`.
+#[tauri::command]
+pub async fn agy_sign_in_start(
+    state: State<'_, AuthState>,
+    on_event: Channel<AuthEvent>,
+) -> Result<(), String> {
+    start_sign_in(state.inner().clone(), on_event)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn agy_sign_in_submit_code(
+    state: State<'_, AuthState>,
+    code: String,
+) -> Result<(), String> {
+    state.submit_code(&code).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn agy_sign_in_cancel(state: State<'_, AuthState>) -> Result<(), ()> {
+    state.cancel().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn open_sign_in_page(url: String) -> Result<(), String> {
+    open_sign_in_url(&url).map_err(|e| e.to_string())
+}
+
 enum ClipboardPayload {
     PngBytes(Vec<u8>),
     ImagePaths(Vec<String>),
@@ -103,7 +131,7 @@ enum ClipboardPayload {
 /// Wayland/X11 system clipboard on the main GTK thread (bypassing WebKitGTK's
 /// DOM paste limitation where `<textarea>` ignores non-text clipboard targets).
 #[tauri::command]
-pub async fn paste_clipboard_image(app: AppHandle) -> Result< Vec<ImageAttachment>, String> {
+pub async fn paste_clipboard_image(app: AppHandle) -> Result<Vec<ImageAttachment>, String> {
     #[cfg(target_os = "linux")]
     {
         let (tx, rx) = tokio::sync::oneshot::channel::<ClipboardPayload>();

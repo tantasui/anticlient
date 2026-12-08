@@ -1,4 +1,5 @@
 pub mod attachments;
+pub mod auth;
 pub mod config;
 pub mod events;
 pub mod process;
@@ -38,10 +39,7 @@ pub enum AgyError {
     SubcommandDisallowed(String),
 
     #[error("`agy` subcommand failed (code {code:?}): {stderr}")]
-    SubcommandFailed {
-        code: Option<i32>,
-        stderr: String,
-    },
+    SubcommandFailed { code: Option<i32>, stderr: String },
 
     #[error("Working directory does not exist: {0}")]
     InvalidWorkingDirectory(String),
