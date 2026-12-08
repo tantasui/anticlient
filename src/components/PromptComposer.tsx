@@ -30,6 +30,7 @@ interface PromptComposerProps {
   attachments: ImageAttachment[];
   onPickImages: () => Promise<void>;
   onPasteOrDropFiles: (files: File[]) => Promise<void>;
+  onPasteNativeClipboardImage: () => Promise<void>;
   onRemoveAttachment: (path: string) => void;
   onToggleSessionsPopover: () => void;
   onStopSession: () => void;
@@ -65,6 +66,7 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
   attachments,
   onPickImages,
   onPasteOrDropFiles,
+  onPasteNativeClipboardImage,
   onRemoveAttachment,
   onToggleSessionsPopover,
   onStopSession,
@@ -116,7 +118,17 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
     }
   };
 
+  // WebKitGTK often hides image-only clipboard contents from the DOM (and may
+  // not fire `paste` at all), so Ctrl+V falls back to the native GTK reader.
+  const pasteSeenRef = useRef(false);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "v") {
+      pasteSeenRef.current = false;
+      window.setTimeout(() => {
+        if (!pasteSeenRef.current) void onPasteNativeClipboardImage();
+      }, 120);
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       void handleSend();
@@ -124,8 +136,16 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    pasteSeenRef.current = true;
     const items = e.clipboardData?.items;
-    if (!items) return;
+    const hasText = (e.clipboardData?.getData("text/plain") ?? "") !== "";
+    if (!items || items.length === 0) {
+      if (!hasText) {
+        e.preventDefault();
+        void onPasteNativeClipboardImage();
+      }
+      return;
+    }
     const files: File[] = [];
     for (let i = 0; i < items.length; i += 1) {
       const it = items[i];
@@ -137,6 +157,9 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
     if (files.length > 0) {
       e.preventDefault();
       void onPasteOrDropFiles(files);
+    } else if (!hasText) {
+      e.preventDefault();
+      void onPasteNativeClipboardImage();
     }
   };
 

@@ -22,6 +22,7 @@ import {
   parseAgentsOutput,
   parseMcpListOutput,
   parseModelsOutput,
+  pasteClipboardImage,
   parsePluginListOutput,
   parseUsageOutput,
   pickImageAttachments,
@@ -956,6 +957,18 @@ export const App: React.FC = () => {
     }
   };
 
+  const handlePasteNativeClipboardImage = async () => {
+    try {
+      const saved = await pasteClipboardImage();
+      if (saved.length > 0) {
+        setBannerError(null);
+        setAttachments((prev) => [...prev, ...saved]);
+      }
+    } catch (err) {
+      setBannerError(`Could not paste image: ${String(err)}`);
+    }
+  };
+
   const handleApprovePermission = async (
     itemId: string,
     request: PermissionPromptEvent,
@@ -1408,6 +1421,7 @@ export const App: React.FC = () => {
         attachments={attachments}
         onPickImages={handlePickImages}
         onPasteOrDropFiles={handlePasteOrDropFiles}
+        onPasteNativeClipboardImage={handlePasteNativeClipboardImage}
         onRemoveAttachment={(path) =>
           setAttachments((prev) => prev.filter((a) => a.path !== path))
         }
