@@ -1,42 +1,107 @@
-# Anticlient — AGY Desktop GUI
+# Anticlient
 
-A clean, lightweight desktop GUI client for the **Antigravity CLI (`agy`)** on Ubuntu, built with **Tauri v2**, **Rust (`tokio`, `serde`, `serde_json`, `thiserror`, `base64`)**, and **React + TypeScript + Vite**.
+An open-source desktop app for the [Antigravity CLI](https://antigravity.google/docs/cli) (`agy`). It runs `agy` in the background and gives you a chat window with streaming output, image attachments, saved sessions and a slash-command menu, with no terminal required.
 
-## Architecture
+Built with Tauri v2, Rust, React and TypeScript. It is developed and tested on Ubuntu.
 
-- **Rust Backend (`src-tauri/src/`)**
-  - `agy/config.rs`: Maps `SessionConfig` directly to `agy` CLI flags (`--print=`, `--input-format stream-json`, `--output-format stream-json`, `--model`, `--agent`, `--mode`, `--effort`, repeatable `--add-dir`, `--project`, `--new-project`, `--remote-agent`, `--continue`, `--conversation`, `--sandbox`, `--dangerously-skip-permissions`, `--disable-slash-commands`).
-  - `agy/events.rs`: Strongly-typed `serde` event models (`Init`, `StepUpdate`, `Result`, `PermissionRequest`, `Log`, `Stderr`, `Exited`) with a lossless `Raw(serde_json::Value)` fallback so unknown or future `stream-json` schemas never crash the parser.
-  - `agy/process.rs`: Async bidirectional NDJSON process engine (`tokio::process::Command`) managing active `Child` + `ChildStdin` handles inside `AppState` (`Arc<tokio::sync::Mutex<...>>`), streaming `stdout`, `stderr`, and exit status concurrently over `tauri::ipc::Channel<AgyEvent>`.
-  - `agy/subcommands.rs`: Validated async one-shot runner for `agy` management subcommands (`models`, `agents`, `conversations`, `mcp`, `plugin`, `usage`).
-  - `commands.rs` & `lib.rs`: Exposes `start_agy_session`, `send_agy_message`, `stop_agy_session`, and `run_agy_subcommand`, and terminates any active child process cleanly on `tauri::RunEvent::Exit`.
-  - `capabilities/default.json` & `build.rs`: Least-privilege Tauri v2 ACL scoping custom command permissions and `dialog:allow-open` exclusively to the `main` window.
-- **React + TypeScript Frontend (`src/`)**
-  - Clean, plain desktop interface with soft borders, neutral colors, and centered chat layout.
-  - Reference image attachments via **Attach image** picker, **clipboard paste (`Ctrl+V`)**, or **drag-and-drop** (automatically staged into a workspace `--add-dir` cache and referenced via `@path` so `agy` can inspect images on any turn), with inline thumbnails and fullscreen lightbox preview.
-  - Collapsible Left Sidebar (`+ New chat`, saved conversations resume, MCP server manager, Plugin manager, and visual Quota Usage bars).
-  - Top Control Bar (live `IDLE` / `STREAMING` / `EXITED` badge, `STOP`, dynamic Model & Agent dropdowns, Mode & Effort selectors, flag chips, and native `+ ADD DIR` picker).
-  - Auto-scrolling Event Stream grouping streaming `text_delta` chunks, collapsible tool/JSON cards, high-contrast red `stderr` cards, and interactive permission approval controls.
-  - Multi-line Prompt Composer (`Enter` to send, `Shift+Enter` for newline, plus `RAW NDJSON` mode).
+> Anticlient is a community project. It is not made by, endorsed by or affiliated with Google. "Antigravity" and `agy` belong to their owners.
 
-## Ubuntu Prerequisites & Running
+## Features
 
-Ensure Ubuntu 24.04+ WebKitGTK development headers and `agy` are installed:
+- **Chat with `agy`.** Replies stream in as they are written. Tool calls show up in a timeline you can expand to see the full input and output.
+- **Permission prompts.** When `agy` asks to run a tool, you approve or deny it inline.
+- **Images.** Attach screenshots with the + button, by pasting (Ctrl+V) or by drag and drop.
+- **Sessions per folder.** Pick a workspace folder, then browse and resume its past conversations. Each chat opens in its own tab.
+- **Slash commands.** Type `/` to open a menu of commands, agent workflows and your installed skills. See [Slash commands](#slash-commands).
+- **Model and effort pickers**, along with session options such as sandbox mode, `--continue` and project selection.
+- **MCP servers, plugins and quota** are managed from a panel, so there's no need to run `agy mcp` or `agy plugin` by hand.
+
+## Requirements
+
+- Ubuntu 24.04 or newer (other Linux distributions with WebKitGTK 4.1 should work but are untested)
+- [Node.js](https://nodejs.org/) 20+ and npm
+- [Rust](https://rustup.rs/) (stable)
+- The `agy` CLI, installed and signed in. Anticlient finds it on `PATH`, in `~/.local/bin/agy`, or at the path in the `AGY_BIN` environment variable.
+
+System libraries for Tauri:
 
 ```bash
 sudo apt update
-sudo apt install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential curl wget file libxdo-dev libssl-dev
+sudo apt install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+  librsvg2-dev patchelf build-essential curl wget file libxdo-dev libssl-dev
 ```
 
-Run in development mode:
+## Getting started
 
 ```bash
+git clone https://github.com/tantasui/anticlient.git
+cd anticlient
 npm install
 npm run tauri dev
 ```
 
-Build release bundle:
+`npm run tauri dev` opens the app with hot reload, which is the quickest way to work on it.
+
+## Install as a desktop app
+
+Build a `.deb` package and install it:
 
 ```bash
-npm run tauri build
+npm run tauri build -- --bundles deb
+sudo apt install ./src-tauri/target/release/bundle/deb/Anticlient_*_amd64.deb
 ```
+
+If you set `CARGO_TARGET_DIR` (or `build.target-dir` in `~/.cargo/config.toml`), the package is under that directory instead of `src-tauri/target`. The build prints the full path when it finishes.
+
+To update later, pull the latest code and run the same two commands again.
+
+## Slash commands
+
+Type `/` in the message box. Use the arrow keys to move, Tab or Enter to pick, and Esc to close the menu.
+
+| Group | What happens | Examples |
+| --- | --- | --- |
+| App | Anticlient handles these itself, using its own controls in place of the CLI's terminal panels. | `/new` (`/clear`), `/model`, `/effort`, `/add-dir`, `/resume` (`/switch`), `/mcp`, `/plugin`, `/usage`, `/copy`, `/help` |
+| Agent workflows | Sent to `agy` as typed. | `/plan`, `/goal`, `/grill-me`, `/browser`, `/boost`, `/swarm`, `/compact`, `/learn` |
+| Skills | Sent to `agy` as typed. The menu lists skills from the workspace's `.agents/skills`, `~/.gemini/antigravity/skills` and the built-in skills. | `/brainstorming`, `/your-skill` |
+
+Commands that only exist as terminal panels in the CLI's interactive mode (for example `/config`, `/diff`, `/keybindings` and `/statusline`) aren't available, because Anticlient runs `agy` in print mode.
+
+## How it works
+
+Anticlient starts `agy` in print mode with `--input-format stream-json --output-format stream-json`. It writes your messages to the process's stdin and reads events back from stdout, one JSON object per line. The Rust side manages the process and sends each event to the UI over a Tauri channel.
+
+```
+src/                    React + TypeScript UI
+  App.tsx               App state, tabs, sessions, slash command handling
+  components/           Composer, event stream, popovers, icons
+  lib/tauri.ts          Typed wrappers around the Rust commands
+  lib/slashCommands.ts  Slash command catalog and matching
+src-tauri/src/
+  agy/config.rs         Session options -> agy CLI flags
+  agy/process.rs        Spawns agy and streams its NDJSON events
+  agy/events.rs         Typed event models (unknown events are kept, not dropped)
+  agy/subcommands.rs    Allow-listed runner for agy models/mcp/plugin/usage/...
+  agy/workspaces.rs     Finds saved conversations per folder
+  agy/attachments.rs    Image staging and clipboard support
+  agy/skills.rs         Finds skills for the slash menu
+  commands.rs, lib.rs   Tauri command definitions and app setup
+src-tauri/capabilities  Tauri permissions (the window can call only these commands)
+```
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+1. Fork the repo and create a branch from `main`.
+2. Make your change. Keep pull requests focused on one thing.
+3. Check that everything still builds and the tests pass:
+   ```bash
+   npm run build
+   cd src-tauri && cargo test && cargo clippy
+   ```
+4. Open a pull request that describes what changed and why. Include a screenshot for UI changes.
+
+If you add a new Rust command, register it in `src-tauri/build.rs` and `src-tauri/src/lib.rs`, and add its `allow-…` permission to `src-tauri/capabilities/default.json`.
+
+When reporting a bug, include your distro, your `agy --version` and steps to reproduce it.
