@@ -105,3 +105,7 @@ Issues and pull requests are welcome.
 If you add a new Rust command, register it in `src-tauri/build.rs` and `src-tauri/src/lib.rs`, and add its `allow-…` permission to `src-tauri/capabilities/default.json`.
 
 When reporting a bug, include your distro, your `agy --version` and steps to reproduce it.
+
+## License
+
+[MIT](LICENSE)
