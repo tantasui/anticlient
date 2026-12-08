@@ -115,7 +115,9 @@ mod tests {
         assert!(validate_subcommand_args(&["usage".into(), "--json".into()]).is_ok());
         assert!(validate_subcommand_args(&["conversations".into(), "list".into()]).is_ok());
         assert!(validate_subcommand_args(&["mcp".into(), "list".into()]).is_ok());
-        assert!(validate_subcommand_args(&["plugin".into(), "list".into(), "--json".into()]).is_ok());
+        assert!(
+            validate_subcommand_args(&["plugin".into(), "list".into(), "--json".into()]).is_ok()
+        );
         assert!(validate_subcommand_args(&["update".into()]).is_err());
         assert!(validate_subcommand_args(&["mcp".into(), "unknown".into()]).is_err());
     }

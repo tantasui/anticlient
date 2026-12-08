@@ -77,7 +77,11 @@ fn agy_app_data_dir() -> Option<PathBuf> {
     if trimmed.is_empty() {
         return None;
     }
-    Some(PathBuf::from(trimmed).join(".gemini").join("antigravity-cli"))
+    Some(
+        PathBuf::from(trimmed)
+            .join(".gemini")
+            .join("antigravity-cli"),
+    )
 }
 
 pub fn normalize_folder_path(raw: &str) -> String {
@@ -125,7 +129,10 @@ pub async fn discover_workspaces_and_sessions() -> Result<WorkspaceDiscoveryPayl
             session.title = if !fallback.is_empty() {
                 fallback.chars().take(72).collect()
             } else {
-                format!("Session {}", &session.id.chars().take(8).collect::<String>())
+                format!(
+                    "Session {}",
+                    &session.id.chars().take(8).collect::<String>()
+                )
             };
         }
     }
@@ -165,12 +172,14 @@ pub async fn discover_workspaces_and_sessions() -> Result<WorkspaceDiscoveryPayl
     let mut folders: Vec<WorkspaceFolderSummary> = folder_stats
         .into_iter()
         .filter(|(path, _)| Path::new(path).is_dir())
-        .map(|(path, (session_count, last_modified))| WorkspaceFolderSummary {
-            name: folder_basename(&path),
-            path,
-            session_count,
-            last_modified,
-        })
+        .map(
+            |(path, (session_count, last_modified))| WorkspaceFolderSummary {
+                name: folder_basename(&path),
+                path,
+                session_count,
+                last_modified,
+            },
+        )
         .collect();
 
     folders.sort_by(|a, b| {
@@ -321,7 +330,10 @@ pub async fn read_conversation_transcript(
     while idx < lines.len() {
         let obj = &lines[idx];
         let step_type = obj.get("type").and_then(Value::as_str).unwrap_or("");
-        let step_index = obj.get("step_index").and_then(Value::as_u64).unwrap_or(idx as u64);
+        let step_index = obj
+            .get("step_index")
+            .and_then(Value::as_u64)
+            .unwrap_or(idx as u64);
         let timestamp = obj
             .get("created_at")
             .and_then(Value::as_str)
@@ -436,9 +448,8 @@ fn unquote_str_arg(val: Option<&Value>) -> String {
     if let Some(s) = v.as_str() {
         let trimmed = s.trim();
         if trimmed.starts_with('"') && trimmed.ends_with('"') && trimmed.len() >= 2 {
-            return serde_json::from_str::<String>(trimmed).unwrap_or_else(|_| {
-                trimmed[1..trimmed.len() - 1].to_string()
-            });
+            return serde_json::from_str::<String>(trimmed)
+                .unwrap_or_else(|_| trimmed[1..trimmed.len() - 1].to_string());
         }
         return trimmed.to_string();
     }
@@ -455,9 +466,10 @@ fn summarize_tool_call(raw_name: &str, args: &Value) -> (String, String, Option<
         "write_file" | "write_to_file" => {
             let path = unquote_str_arg(args.get("Path").or_else(|| args.get("TargetFile")));
             let content = unquote_str_arg(args.get("Content").or_else(|| args.get("CodeContent")));
-            let first_line = content.lines().find(|l| !l.trim().is_empty()).map(|l| {
-                l.chars().take(110).collect::<String>()
-            });
+            let first_line = content
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .map(|l| l.chars().take(110).collect::<String>());
             ("Write".to_string(), folder_basename(&path), first_line)
         }
         "edit_file" | "replace_file_content" | "multi_replace_file_content" => {
@@ -466,7 +478,13 @@ fn summarize_tool_call(raw_name: &str, args: &Value) -> (String, String, Option<
         }
         "run_command" => {
             let cmd = unquote_str_arg(args.get("CommandLine"));
-            let short = cmd.lines().next().unwrap_or(&cmd).chars().take(72).collect();
+            let short = cmd
+                .lines()
+                .next()
+                .unwrap_or(&cmd)
+                .chars()
+                .take(72)
+                .collect();
             ("Bash".to_string(), short, None)
         }
         other => (other.to_string(), String::new(), None),

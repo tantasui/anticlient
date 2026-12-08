@@ -26,8 +26,17 @@ pub async fn list_skills(workspace: Option<String>) -> Vec<SkillEntry> {
         let gemini = Path::new(&home).join(".gemini");
         roots.push((gemini.join("antigravity").join("skills"), "global"));
         roots.push((gemini.join("antigravity-cli").join("skills"), "global"));
-        roots.push((gemini.join("antigravity-cli").join("builtin").join("skills"), "builtin"));
-        roots.push((gemini.join("antigravity").join("builtin").join("skills"), "builtin"));
+        roots.push((
+            gemini
+                .join("antigravity-cli")
+                .join("builtin")
+                .join("skills"),
+            "builtin",
+        ));
+        roots.push((
+            gemini.join("antigravity").join("builtin").join("skills"),
+            "builtin",
+        ));
     }
 
     let mut seen = HashSet::new();
@@ -102,7 +111,11 @@ fn parse_front_matter(raw: &str) -> (Option<String>, Option<String>) {
             if key == "name" || key == "description" {
                 let key: &str = if key == "name" { "name" } else { "description" };
                 let val = val.trim();
-                let val = if matches!(val, ">" | ">-" | "|" | "|-") { "" } else { val };
+                let val = if matches!(val, ">" | ">-" | "|" | "|-") {
+                    ""
+                } else {
+                    val
+                };
                 current = Some((key, val.to_string()));
             }
         }

@@ -125,10 +125,7 @@ pub async fn stage_disk_image(source_path: &str) -> Result<ImageAttachment, AgyE
         )));
     }
 
-    let ext = src
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("");
+    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("");
     let mime_type = mime_from_extension(ext).ok_or_else(|| {
         AgyError::InvalidAttachment(format!(
             "Unsupported image extension '{}'. Supported: png, jpg, jpeg, webp, gif, bmp, svg, tiff",

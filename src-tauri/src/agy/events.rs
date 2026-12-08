@@ -245,7 +245,12 @@ impl AgyEvent {
                 }
                 Err(_) => Self::Raw(value),
             },
-            Some("permission_request" | "ask_permission" | "ask_custom_permission" | "approval_request") => {
+            Some(
+                "permission_request"
+                | "ask_permission"
+                | "ask_custom_permission"
+                | "approval_request",
+            ) => {
                 let inner = value
                     .get("permission_request")
                     .or_else(|| value.get("request"))

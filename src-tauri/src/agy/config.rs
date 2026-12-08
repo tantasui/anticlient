@@ -92,12 +92,22 @@ impl SessionConfig {
             "stream-json".to_string(),
         ];
 
-        if let Some(model) = self.model.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(model) = self
+            .model
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             args.push("--model".to_string());
             args.push(model.to_string());
         }
 
-        if let Some(agent) = self.agent.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(agent) = self
+            .agent
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             args.push("--agent".to_string());
             args.push(agent.to_string());
         }
@@ -120,7 +130,12 @@ impl SessionConfig {
             }
         }
 
-        if let Some(project) = self.project.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(project) = self
+            .project
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             args.push("--project".to_string());
             args.push(project.to_string());
         }
@@ -173,7 +188,10 @@ mod tests {
             agent: Some("research".to_string()),
             mode: Some(ExecutionMode::Auto),
             effort: Some(ReasoningEffort::High),
-            add_dirs: vec!["/home/user/repo-a".to_string(), "/home/user/repo-b".to_string()],
+            add_dirs: vec![
+                "/home/user/repo-a".to_string(),
+                "/home/user/repo-b".to_string(),
+            ],
             project: Some("my-proj".to_string()),
             new_project: true,
             remote_agent: true,
