@@ -2,7 +2,7 @@
 name = "anticlient"
 version = "0.1.0"
 license = "MIT"
-description = "Neo-Brutalist Tauri v2 desktop GUI client for the Antigravity CLI (agy)"
+description = "Open-source desktop app for the Antigravity CLI (agy)"
 authors = ["Anticlient Contributors"]
 edition = "2021"
 
