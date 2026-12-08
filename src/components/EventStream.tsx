@@ -8,7 +8,7 @@ import type {
   SessionStatus,
   WorkspaceFolderSummary,
 } from "../types/agy";
-import { IconFolder, IconPlus, IconSparkAsterisk } from "./Icons";
+import { IconFolder, IconPlus, IconMark } from "./Icons";
 import { MarkdownText } from "./MarkdownText";
 
 interface EventStreamProps {
@@ -79,7 +79,7 @@ export const EventStream: React.FC<EventStreamProps> = ({
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <span style={{ color: "var(--accent-plum)", display: "inline-flex" }}>
-                <IconSparkAsterisk size={20} />
+                <IconMark size={20} />
               </span>
               <div>
                 <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text-bright)" }}>

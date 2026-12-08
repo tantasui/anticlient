@@ -5,11 +5,16 @@ interface IconProps {
   className?: string;
 }
 
-export const IconSparkAsterisk: React.FC<IconProps> = ({ size = 14, className }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" className={className}>
-    <line x1="12" y1="3.5" x2="12" y2="20.5" />
-    <line x1="4.6" y1="7.75" x2="19.4" y2="16.25" />
-    <line x1="19.4" y1="7.75" x2="4.6" y2="16.25" />
+/** Anticlient mark: a ring broken at the top with a dot escaping upward. */
+export const IconMark: React.FC<IconProps> = ({ size = 14, className }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <path
+      d="M8.6 8.4A7 7 0 1 0 15.4 8.4"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+    />
+    <circle cx="12" cy="4.6" r="2.4" fill="currentColor" />
   </svg>
 );
 
