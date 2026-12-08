@@ -1,12 +1,19 @@
 name: Release
 
-# Push a tag such as v0.2.0 to build the .deb and publish a GitHub release.
-# Bump "version" in package.json, src-tauri/Cargo.toml and
-# src-tauri/tauri.conf.json before tagging.
+# Push a tag such as v0.2.0 to build Linux packages and attach them to a
+# draft GitHub release. Bump "version" in package.json, src-tauri/Cargo.toml
+# and src-tauri/tauri.conf.json before tagging.
+#
+# To add packages to a release that already exists, run this workflow from
+# main with the "tag" input; files with the same name are replaced.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and upload to (for example v0.1.0)"
+        required: true
 
 permissions:
   contents: write
@@ -15,8 +22,13 @@ jobs:
   linux:
     name: Build Linux packages
     runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Install system libraries
         run: |
@@ -37,12 +49,41 @@ jobs:
 
       - run: npm ci
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: Anticlient ${{ github.ref_name }}
-          releaseBody: See the commits since the last release for what changed. Install with `sudo apt install ./Anticlient_*_amd64.deb`.
-          releaseDraft: true
-          args: --bundles deb,appimage
+      - name: Build .deb, .rpm and AppImage
+        run: npx tauri build --bundles deb,rpm,appimage
+
+      - name: Build tarball
+        run: |
+          VERSION="${TAG#v}"
+          NAME="anticlient-${VERSION}-linux-x86_64"
+          mkdir -p "dist-tar/${NAME}"
+          cp src-tauri/target/release/anticlient "dist-tar/${NAME}/"
+          cp src-tauri/icons/128x128.png "dist-tar/${NAME}/anticlient.png"
+          cp LICENSE README.md "dist-tar/${NAME}/"
+          cat > "dist-tar/${NAME}/anticlient.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Anticlient
+          Comment=Desktop app for the Antigravity CLI
+          Exec=anticlient
+          Icon=anticlient
+          Categories=Development;
+          Terminal=false
+          EOF
+          sed -i 's/^ *//' "dist-tar/${NAME}/anticlient.desktop"
+          tar -C dist-tar -czf "${NAME}.tar.gz" "${NAME}"
+
+      - name: Create the release if it doesn't exist
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
+            --draft --verify-tag --title "Anticlient $TAG" \
+            --notes "Linux packages for Anticlient $TAG: .deb, .rpm, AppImage and tarball."
+
+      - name: Upload packages
+        run: |
+          B=src-tauri/target/release/bundle
+          sha256sum $B/deb/*.deb $B/rpm/*.rpm $B/appimage/*.AppImage anticlient-*.tar.gz \
+            | sed 's#  .*/#  #' > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" --clobber \
+            $B/deb/*.deb $B/rpm/*.rpm $B/appimage/*.AppImage anticlient-*.tar.gz SHA256SUMS.txt
