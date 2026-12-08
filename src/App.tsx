@@ -13,6 +13,7 @@ import {
   IconMark,
 } from "./components/Icons";
 import { PromptComposer } from "./components/PromptComposer";
+import { SignInDialog } from "./components/SignInDialog";
 import { SessionsPopover } from "./components/SessionsPopover";
 import { UtilityPopover, type UtilityTab } from "./components/UtilityPopover";
 import {
@@ -22,6 +23,7 @@ import {
   parseAgentsOutput,
   parseMcpListOutput,
   listSlashSkills,
+  isSignedOutError,
   copyTextToClipboard,
   parseModelsOutput,
   pasteClipboardImage,
@@ -225,6 +227,8 @@ export const App: React.FC = () => {
   const [plugins, setPlugins] = useState<PluginItem[]>([]);
   const [quotaGroups, setQuotaGroups] = useState<QuotaGroup[]>([]);
   const [skills, setSkills] = useState<SkillEntry[]>([]);
+  const [signedOut, setSignedOut] = useState(false);
+  const [showSignIn, setShowSignIn] = useState(false);
   const [quotaRawText, setQuotaRawText] = useState("");
   const [busySubcommand, setBusySubcommand] = useState(false);
 
@@ -273,6 +277,10 @@ export const App: React.FC = () => {
     ]);
     if (modelsRes.status === "fulfilled") {
       setModels(parseModelsOutput(modelsRes.value));
+      setSignedOut(false);
+    } else if (isSignedOutError(String(modelsRes.reason))) {
+      setSignedOut(true);
+      setShowSignIn(true);
     }
     if (agentsRes.status === "fulfilled") {
       setAgents(parseAgentsOutput(agentsRes.value));
@@ -702,6 +710,10 @@ export const App: React.FC = () => {
 
         case "result": {
           const res = event.payload.result;
+          if (res.error && isSignedOutError(res.error)) {
+            setSignedOut(true);
+            setShowSignIn(true);
+          }
           updateTab(targetTabId, (prev) => {
             const hasText = prev.feed.some(
               (it) => it.type === "agent_text" && it.id.startsWith(`agent-${epoch}-`)
@@ -768,6 +780,10 @@ export const App: React.FC = () => {
         }
 
         case "stderr": {
+          if (isSignedOutError(event.payload)) {
+            setSignedOut(true);
+            setShowSignIn(true);
+          }
           const lower = event.payload.toLowerCase();
           const isPerm =
             lower.includes("permission") ||
@@ -1040,6 +1056,9 @@ export const App: React.FC = () => {
         setShowSessionsPopover(false);
         setUtilityPopoverTab("quota");
         return;
+      case "login":
+        setShowSignIn(true);
+        return;
       case "copy": {
         const last = [...activeTab.feed].reverse().find((it) => it.type === "agent_text");
         if (!last || last.type !== "agent_text") {
@@ -1178,6 +1197,11 @@ export const App: React.FC = () => {
         </div>
 
         <div className="tabbar-right" onClick={(e) => e.stopPropagation()}>
+          {signedOut && (
+            <button type="button" className="signin-pill" onClick={() => setShowSignIn(true)}>
+              Sign in
+            </button>
+          )}
           <button
             type="button"
             className={`header-icon-btn ${utilityPopoverTab === "folders" ? "active" : ""}`}
@@ -1460,6 +1484,18 @@ export const App: React.FC = () => {
           />
         )}
       </div>
+
+      {showSignIn && (
+        <SignInDialog
+          onClose={() => setShowSignIn(false)}
+          onSignedIn={() => {
+            setSignedOut(false);
+            setShowSignIn(false);
+            setBannerError(null);
+            void refreshModelsAndAgents();
+          }}
+        />
+      )}
 
       {bannerError && (
         <div className="error-strip">

@@ -432,3 +432,31 @@ export async function listSlashSkills(workspace: string | null): Promise<SkillEn
     return [];
   }
 }
+
+export type AuthEvent =
+  | { type: "url"; url: string }
+  | { type: "signed_in" }
+  | { type: "failed"; message: string };
+
+export async function startSignIn(onEvent: (event: AuthEvent) => void): Promise<void> {
+  const channel = new Channel<AuthEvent>();
+  channel.onmessage = onEvent;
+  await invoke("agy_sign_in_start", { onEvent: channel });
+}
+
+export async function submitSignInCode(code: string): Promise<void> {
+  await invoke("agy_sign_in_submit_code", { code });
+}
+
+export async function cancelSignIn(): Promise<void> {
+  await invoke("agy_sign_in_cancel");
+}
+
+export async function openSignInPage(url: string): Promise<void> {
+  await invoke("open_sign_in_page", { url });
+}
+
+/** True when an `agy` error message means the CLI is not signed in. */
+export function isSignedOutError(message: string): boolean {
+  return /please sign in|authentication required|authentication failed/i.test(message);
+}

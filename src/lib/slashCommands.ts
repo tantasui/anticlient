@@ -24,6 +24,7 @@ export const APP_COMMANDS: SlashCommand[] = [
   { name: "mcp", description: "Manage MCP servers", kind: "app" },
   { name: "plugin", aliases: ["plugins"], description: "Manage plugins", kind: "app" },
   { name: "usage", aliases: ["quota"], description: "Show model quota usage", kind: "app" },
+  { name: "login", description: "Sign in to Antigravity", kind: "app" },
   { name: "copy", description: "Copy the last agent response", kind: "app" },
   { name: "help", description: "List available slash commands", kind: "app" },
 ];
