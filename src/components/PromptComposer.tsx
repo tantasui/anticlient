@@ -1,4 +1,12 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { SkillEntry } from "../lib/tauri";
+import {
+  buildCatalog,
+  filterCatalog,
+  findAppCommand,
+  parseSlashInput,
+  type SlashKind,
+} from "../lib/slashCommands";
 import type {
   AgentOption,
   ExecutionMode,
@@ -31,6 +39,8 @@ interface PromptComposerProps {
   onPickImages: () => Promise<void>;
   onPasteOrDropFiles: (files: File[]) => Promise<void>;
   onPasteNativeClipboardImage: () => Promise<void>;
+  skills: SkillEntry[];
+  onRunAppCommand: (name: string, args: string) => Promise<void>;
   onRemoveAttachment: (path: string) => void;
   onToggleSessionsPopover: () => void;
   onStopSession: () => void;
@@ -67,6 +77,8 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
   onPickImages,
   onPasteOrDropFiles,
   onPasteNativeClipboardImage,
+  skills,
+  onRunAppCommand,
   onRemoveAttachment,
   onToggleSessionsPopover,
   onStopSession,
@@ -77,6 +89,80 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
   const [showFlagsPopover, setShowFlagsPopover] = useState(false);
   const [rawJsonMode, setRawJsonMode] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [menuIndex, setMenuIndex] = useState(0);
+  const [menuDismissed, setMenuDismissed] = useState(false);
+  const menuListRef = useRef<HTMLDivElement | null>(null);
+
+  const catalog = useMemo(() => buildCatalog(skills), [skills]);
+
+  const menuItems: MenuItem[] = useMemo(() => {
+    if (rawJsonMode || disabledNoFolder || !text.startsWith("/") || text.includes("\n")) {
+      return [];
+    }
+    const spaceIdx = text.indexOf(" ");
+    if (spaceIdx === -1) {
+      return filterCatalog(catalog, text.slice(1))
+        .slice(0, 60)
+        .map((c) => {
+          const runsNow = c.kind === "app" && (!c.args || c.args.startsWith("["));
+          return {
+            key: `${c.kind}:${c.name}`,
+            label: `/${c.name}`,
+            argHint: c.args,
+            aliasHint: c.aliases?.length ? c.aliases.map((a) => `/${a}`).join(" ") : undefined,
+            description: c.description,
+            kind: c.kind,
+            text: runsNow ? `/${c.name}` : `/${c.name} `,
+            submit: runsNow,
+          };
+        });
+    }
+    const cmd = findAppCommand(text.slice(1, spaceIdx));
+    const argQuery = text.slice(spaceIdx + 1).trim().toLowerCase();
+    if (cmd?.name === "model") {
+      return models
+        .filter(
+          (m) =>
+            !argQuery ||
+            m.slug.toLowerCase().includes(argQuery) ||
+            m.label.toLowerCase().includes(argQuery)
+        )
+        .map((m) => ({
+          key: `model:${m.slug}`,
+          label: shortModelName(m),
+          description: m.slug,
+          kind: "app" as const,
+          text: `/model ${m.slug}`,
+          submit: true,
+        }));
+    }
+    if (cmd?.name === "effort") {
+      return EFFORTS.filter((e) => e.startsWith(argQuery)).map((e) => ({
+        key: `effort:${e}`,
+        label: e,
+        description: config.effort === e ? "current" : "",
+        kind: "app" as const,
+        text: `/effort ${e}`,
+        submit: true,
+      }));
+    }
+    return [];
+  }, [text, catalog, models, config.effort, rawJsonMode, disabledNoFolder]);
+
+  const menuOpen = menuItems.length > 0 && !menuDismissed;
+
+  useEffect(() => {
+    setMenuIndex(0);
+  }, [text]);
+
+  useEffect(() => {
+    if (!text.startsWith("/")) setMenuDismissed(false);
+  }, [text]);
+
+  useEffect(() => {
+    const el = menuListRef.current?.querySelector<HTMLElement>(`[data-idx="${menuIndex}"]`);
+    el?.scrollIntoView({ block: "nearest" });
+  }, [menuIndex]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const isStreaming = status === "STREAMING";
@@ -107,14 +193,47 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
     el.style.height = `${Math.min(180, Math.max(38, el.scrollHeight))}px`;
   }, [text]);
 
-  const handleSend = async () => {
-    if (!canSend) return;
+  const submitText = async (raw: string) => {
+    const trimmed = raw.trim();
+    if (disabledNoFolder || sending) return;
+    if (!trimmed && (rawJsonMode || attachments.length === 0)) return;
+
+    if (!rawJsonMode) {
+      const parsed = parseSlashInput(trimmed);
+      const appCmd = parsed ? findAppCommand(parsed.name) : undefined;
+      if (parsed && appCmd) {
+        if (appCmd.name === "help") {
+          setText("/");
+          setMenuDismissed(false);
+          textareaRef.current?.focus();
+          return;
+        }
+        setText("");
+        await onRunAppCommand(appCmd.name, parsed.args);
+        return;
+      }
+    }
+
     setSending(true);
     try {
-      await onSubmitPrompt(text.trim(), rawJsonMode);
+      await onSubmitPrompt(trimmed, rawJsonMode);
       setText("");
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleSend = async () => {
+    if (!canSend) return;
+    await submitText(text);
+  };
+
+  const pickMenuItem = (item: MenuItem) => {
+    if (item.submit) {
+      void submitText(item.text);
+    } else {
+      setText(item.text);
+      textareaRef.current?.focus();
     }
   };
 
@@ -128,6 +247,30 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
       window.setTimeout(() => {
         if (!pasteSeenRef.current) void onPasteNativeClipboardImage();
       }, 120);
+    }
+    if (menuOpen) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const dir = e.key === "ArrowDown" ? 1 : -1;
+        setMenuIndex((i) => (i + dir + menuItems.length) % menuItems.length);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMenuDismissed(true);
+        return;
+      }
+      const current = menuItems[menuIndex];
+      if (e.key === "Tab" && current) {
+        e.preventDefault();
+        setText(current.text);
+        return;
+      }
+      if (e.key === "Enter" && !e.shiftKey && current) {
+        e.preventDefault();
+        pickMenuItem(current);
+        return;
+      }
     }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -296,6 +439,40 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
           </div>
         )}
 
+        {menuOpen && (
+          <div className="slash-menu" ref={menuListRef} role="listbox">
+            {menuItems.map((item, idx) => {
+              const prevKind = idx > 0 ? menuItems[idx - 1].kind : null;
+              const showGroup = !text.includes(" ") && item.kind !== prevKind;
+              return (
+                <React.Fragment key={item.key}>
+                  {showGroup && <div className="slash-menu-group">{GROUP_LABEL[item.kind]}</div>}
+                  <div
+                    data-idx={idx}
+                    role="option"
+                    aria-selected={idx === menuIndex}
+                    className={`slash-menu-item ${idx === menuIndex ? "active" : ""}`}
+                    onMouseEnter={() => setMenuIndex(idx)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      pickMenuItem(item);
+                    }}
+                  >
+                    <span className="slash-menu-name">
+                      {item.label}
+                      {item.argHint && <span className="slash-menu-args"> {item.argHint}</span>}
+                    </span>
+                    <span className="slash-menu-desc">
+                      {item.description}
+                      {item.aliasHint && <span className="slash-menu-alias"> · {item.aliasHint}</span>}
+                    </span>
+                  </div>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )}
+
         {attachments.length > 0 && (
           <div className="composer-att-strip">
             {attachments.map((att) => (
@@ -328,7 +505,7 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
               ? "Select a workspace folder above to begin…"
               : rawJsonMode
                 ? '{"event":"user","message":{"content":"..."}}'
-                : `ctrl esc to focus or unfocus · Ask in ${selectedFolderName ?? "folder"}`
+                : `Ask in ${selectedFolderName ?? "folder"} · / for commands · ctrl esc to focus`
           }
         />
 
@@ -475,6 +652,25 @@ export const PromptComposer: React.FC<PromptComposerProps> = ({
       </div>
     </footer>
   );
+};
+
+interface MenuItem {
+  key: string;
+  label: string;
+  argHint?: string;
+  aliasHint?: string;
+  description: string;
+  kind: SlashKind;
+  /** Text placed in the composer when picked. */
+  text: string;
+  /** Run immediately when picked instead of waiting for arguments. */
+  submit: boolean;
+}
+
+const GROUP_LABEL: Record<SlashKind, string> = {
+  app: "App",
+  agent: "Agent workflows",
+  skill: "Skills",
 };
 
 function shortModelName(m: ModelOption): string {

@@ -10,7 +10,7 @@ import {
   IconLayers,
   IconPlus,
   IconSliders,
-  IconSparkAsterisk,
+  IconMark,
 } from "./components/Icons";
 import { PromptComposer } from "./components/PromptComposer";
 import { SessionsPopover } from "./components/SessionsPopover";
@@ -21,6 +21,8 @@ import {
   loadSessionTranscript,
   parseAgentsOutput,
   parseMcpListOutput,
+  listSlashSkills,
+  copyTextToClipboard,
   parseModelsOutput,
   pasteClipboardImage,
   parsePluginListOutput,
@@ -34,6 +36,7 @@ import {
   stageImagePaths,
   startAgySession,
   stopAgySession,
+  type SkillEntry,
 } from "./lib/tauri";
 import type {
   AgentOption,
@@ -46,6 +49,7 @@ import type {
   PermissionPromptEvent,
   PluginItem,
   QuotaGroup,
+  ReasoningEffort,
   SessionConfig,
   SessionStatus,
   TranscriptEntry,
@@ -79,6 +83,8 @@ const DEFAULT_CONFIG: SessionConfig = {
   dangerouslySkipPermissions: false,
   disableSlashCommands: false,
 };
+
+const EFFORT_LEVELS: ReasoningEffort[] = ["low", "medium", "high", "xhigh", "max"];
 
 const STORAGE_LAST_FOLDER = "anticlient.selectedFolder";
 
@@ -218,6 +224,7 @@ export const App: React.FC = () => {
   const [mcpServers, setMcpServers] = useState<McpServerItem[]>([]);
   const [plugins, setPlugins] = useState<PluginItem[]>([]);
   const [quotaGroups, setQuotaGroups] = useState<QuotaGroup[]>([]);
+  const [skills, setSkills] = useState<SkillEntry[]>([]);
   const [quotaRawText, setQuotaRawText] = useState("");
   const [busySubcommand, setBusySubcommand] = useState(false);
 
@@ -969,6 +976,84 @@ export const App: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    void listSlashSkills(selectedFolder).then((list) => {
+      if (!cancelled) setSkills(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFolder]);
+
+  const handleRunAppCommand = async (name: string, args: string) => {
+    setBannerError(null);
+    const appliesNextSession =
+      status === "STREAMING" ? " It applies when the next session starts." : "";
+    switch (name) {
+      case "new":
+        await handleNewSessionInFolder();
+        return;
+      case "model": {
+        const q = args.toLowerCase();
+        const match =
+          models.find((m) => m.slug.toLowerCase() === q) ??
+          models.find((m) => m.label.toLowerCase().includes(q) || m.slug.toLowerCase().includes(q));
+        if (!q || !match) {
+          setBannerError(q ? `No model matches "${args}".` : "Usage: /model <model>");
+          return;
+        }
+        setConfig((p) => ({ ...p, model: match.slug }));
+        if (appliesNextSession) setBannerError(`Model set to ${match.label}.${appliesNextSession}`);
+        return;
+      }
+      case "effort": {
+        const level = EFFORT_LEVELS.find((e) => e === args.toLowerCase());
+        if (!level) {
+          setBannerError(`Usage: /effort <${EFFORT_LEVELS.join("|")}>`);
+          return;
+        }
+        setConfig((p) => ({ ...p, effort: level }));
+        if (appliesNextSession) setBannerError(`Effort set to ${level}.${appliesNextSession}`);
+        return;
+      }
+      case "add-dir": {
+        const dir = args || (await pickWorkspaceDirectory("Add directory to workspace"));
+        if (!dir) return;
+        setConfig((p) =>
+          p.addDirs.includes(dir) ? p : { ...p, addDirs: [...p.addDirs, dir] }
+        );
+        return;
+      }
+      case "resume":
+        toggleSessionsPopover();
+        return;
+      case "mcp":
+        setShowSessionsPopover(false);
+        setUtilityPopoverTab("mcp");
+        return;
+      case "plugin":
+        setShowSessionsPopover(false);
+        setUtilityPopoverTab("plugins");
+        return;
+      case "usage":
+        setShowSessionsPopover(false);
+        setUtilityPopoverTab("quota");
+        return;
+      case "copy": {
+        const last = [...activeTab.feed].reverse().find((it) => it.type === "agent_text");
+        if (!last || last.type !== "agent_text") {
+          setBannerError("No agent response to copy yet.");
+          return;
+        }
+        await copyTextToClipboard(last.text);
+        return;
+      }
+      default:
+        return;
+    }
+  };
+
   const handleApprovePermission = async (
     itemId: string,
     request: PermissionPromptEvent,
@@ -1066,8 +1151,8 @@ export const App: React.FC = () => {
                   setActiveTabId(tab.tabId);
                 }}
               >
-                <span className="session-tab-spark">
-                  <IconSparkAsterisk size={12} />
+                <span className="session-tab-mark">
+                  <IconMark size={12} />
                 </span>
                 <span className="session-tab-title">{tab.title}</span>
                 <button
@@ -1422,6 +1507,8 @@ export const App: React.FC = () => {
         onPickImages={handlePickImages}
         onPasteOrDropFiles={handlePasteOrDropFiles}
         onPasteNativeClipboardImage={handlePasteNativeClipboardImage}
+        skills={skills}
+        onRunAppCommand={handleRunAppCommand}
         onRemoveAttachment={(path) =>
           setAttachments((prev) => prev.filter((a) => a.path !== path))
         }

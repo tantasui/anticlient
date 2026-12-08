@@ -418,3 +418,17 @@ export function parseUsageOutput(output: string): {
     rawText: trimmed,
   };
 }
+
+export interface SkillEntry {
+  name: string;
+  description: string;
+  source: "workspace" | "global" | "builtin";
+}
+
+export async function listSlashSkills(workspace: string | null): Promise<SkillEntry[]> {
+  try {
+    return await invoke<SkillEntry[]>("list_slash_skills", { workspace });
+  } catch {
+    return [];
+  }
+}
