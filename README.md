@@ -16,6 +16,7 @@ Built with Tauri v2, Rust, React and TypeScript. It is developed and tested on U
 - **Sessions per folder.** Pick a workspace folder, then browse and resume its past conversations. Each chat opens in its own tab.
 - **Slash commands.** Type `/` to open a menu of commands, agent workflows and your installed skills. See [Slash commands](#slash-commands).
 - **Model and effort pickers**, along with session options such as sandbox mode, `--continue` and project selection.
+- **Sign in from the app.** If `agy` isn't signed in, a dialog walks you through Google sign-in. No terminal needed.
 - **MCP servers, plugins and quota** are managed from a panel, so there's no need to run `agy mcp` or `agy plugin` by hand.
 
 ## Requirements
@@ -23,7 +24,7 @@ Built with Tauri v2, Rust, React and TypeScript. It is developed and tested on U
 - Ubuntu 24.04 or newer (other Linux distributions with WebKitGTK 4.1 should work but are untested)
 - [Node.js](https://nodejs.org/) 20+ and npm
 - [Rust](https://rustup.rs/) (stable)
-- The `agy` CLI, installed and signed in (see [First run](#first-run-sign-in-to-agy)). Anticlient finds it on `PATH`, in `~/.local/bin/agy`, or at the path in the `AGY_BIN` environment variable.
+- The `agy` CLI, installed. You can sign in from the app (see [First run](#first-run-sign-in)). Anticlient finds it on `PATH`, in `~/.local/bin/agy`, or at the path in the `AGY_BIN` environment variable.
 
 System libraries for Tauri:
 
@@ -44,17 +45,13 @@ npm run tauri dev
 
 `npm run tauri dev` opens the app with hot reload, which is the quickest way to work on it.
 
-## First run: sign in to `agy`
+## First run: sign in
 
-Anticlient has no sign-in screen of its own. It uses whatever account the `agy` CLI is signed in to, so sign in once from a terminal before you open the app:
+Anticlient uses the account the `agy` CLI is signed in to. If you already use `agy` in a terminal, there's nothing to do.
 
-```bash
-agy
-```
+If `agy` isn't signed in, Anticlient shows a sign-in dialog when it starts. Click **Sign in with Google**, finish in your browser, and paste the authorization code into the dialog if the page shows one. The login is saved by `agy`, so the terminal and the app share it. You can open the dialog again at any time with `/login` or the **Sign in** button in the top bar.
 
-Follow the sign-in prompt, then quit with `/exit`. The CLI saves your login, and Anticlient picks it up from then on. If you are already using `agy` in the terminal, there's nothing to do.
-
-If replies never arrive or you see an authentication error in the app, run `agy` in a terminal again to check that you're still signed in.
+You can also sign in from a terminal by running `agy` and following the prompt.
 
 ## Install as a desktop app
 
@@ -75,7 +72,7 @@ Type `/` in the message box. Use the arrow keys to move, Tab or Enter to pick, a
 
 | Group | What happens | Examples |
 | --- | --- | --- |
-| App | Anticlient handles these itself, using its own controls in place of the CLI's terminal panels. | `/new` (`/clear`), `/model`, `/effort`, `/add-dir`, `/resume` (`/switch`), `/mcp`, `/plugin`, `/usage`, `/copy`, `/help` |
+| App | Anticlient handles these itself, using its own controls in place of the CLI's terminal panels. | `/new` (`/clear`), `/model`, `/effort`, `/add-dir`, `/resume` (`/switch`), `/mcp`, `/plugin`, `/usage`, `/login`, `/copy`, `/help` |
 | Agent workflows | Sent to `agy` as typed. | `/plan`, `/goal`, `/grill-me`, `/browser`, `/boost`, `/swarm`, `/compact`, `/learn` |
 | Skills | Sent to `agy` as typed. The menu lists skills from the workspace's `.agents/skills`, `~/.gemini/antigravity/skills` and the built-in skills. | `/brainstorming`, `/your-skill` |
 
@@ -107,25 +104,14 @@ src-tauri/src/
   agy/workspaces.rs     Finds saved conversations per folder
   agy/attachments.rs    Image staging and clipboard support
   agy/skills.rs         Finds skills for the slash menu
+  agy/auth.rs           In-app sign-in using agy's own login flow
   commands.rs, lib.rs   Tauri command definitions and app setup
 src-tauri/capabilities  Tauri permissions (the window can call only these commands)
 ```
 
 ## Contributing
 
-Issues and pull requests are welcome.
-
-1. Fork the repo and create a branch from `main`.
-2. Make your change. Keep pull requests focused on one thing.
-3. If you change the UI, update the screenshots in `docs/screenshots/`. Use demo data, not your own projects.
-4. Check that everything still builds and the tests pass:
-   ```bash
-   npm run build
-   cd src-tauri && cargo test && cargo clippy
-   ```
-5. Open a pull request that describes what changed and why. Include a screenshot for UI changes.
-
-If you add a new Rust command, register it in `src-tauri/build.rs` and `src-tauri/src/lib.rs`, and add its `allow-…` permission to `src-tauri/capabilities/default.json`.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, project layout and the checks to run before you open a pull request.
 
 When reporting a bug, include your distro, your `agy --version` and steps to reproduce it.
 
