@@ -9,3 +9,6 @@ src-tauri/gen/
 # local agent tooling
 .agents/
 skills-lock.json
+
+# launch video output
+brag-output*/
