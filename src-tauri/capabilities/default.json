@@ -19,6 +19,7 @@
     "allow-list-workspace-sessions",
     "allow-load-session-transcript",
     "allow-paste-clipboard-image",
-    "allow-write-clipboard-text"
+    "allow-write-clipboard-text",
+    "allow-list-slash-skills"
   ]
 }

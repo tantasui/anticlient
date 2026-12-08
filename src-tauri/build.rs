@@ -10,6 +10,7 @@ fn main() {
         "load_session_transcript",
         "paste_clipboard_image",
         "write_clipboard_text",
+        "list_slash_skills",
     ]);
 
     if let Err(error) =

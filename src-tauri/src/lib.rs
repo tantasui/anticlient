@@ -22,6 +22,7 @@ pub fn run() {
             commands::load_session_transcript,
             commands::paste_clipboard_image,
             commands::write_clipboard_text,
+            commands::list_slash_skills,
         ])
         .build(tauri::generate_context!());
 

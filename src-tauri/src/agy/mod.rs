@@ -2,6 +2,7 @@ pub mod attachments;
 pub mod config;
 pub mod events;
 pub mod process;
+pub mod skills;
 pub mod subcommands;
 pub mod workspaces;
 

@@ -5,6 +5,7 @@ use crate::agy::attachments::{
 use crate::agy::config::SessionConfig;
 use crate::agy::events::AgyEvent;
 use crate::agy::process::{spawn_session, AppState};
+use crate::agy::skills::{list_skills, SkillEntry};
 use crate::agy::subcommands::execute_subcommand;
 use crate::agy::workspaces::{
     discover_workspaces_and_sessions, read_conversation_transcript, TranscriptEntry,
@@ -84,6 +85,12 @@ pub async fn load_session_transcript(
     read_conversation_transcript(&conversation_id)
         .await
         .map_err(|err| err.to_string())
+}
+
+/// Lists skills `agy` can expand as `/skill-name` for the given workspace.
+#[tauri::command]
+pub async fn list_slash_skills(workspace: Option<String>) -> Vec<SkillEntry> {
+    list_skills(workspace).await
 }
 
 enum ClipboardPayload {

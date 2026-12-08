@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-slash-skills"
+description = "Enables the list_slash_skills command without any pre-configured scope."
+commands.allow = ["list_slash_skills"]
+
+[[permission]]
+identifier = "deny-list-slash-skills"
+description = "Denies the list_slash_skills command without any pre-configured scope."
+commands.deny = ["list_slash_skills"]
