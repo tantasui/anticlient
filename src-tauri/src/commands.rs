@@ -111,7 +111,7 @@ pub async fn agy_sign_in_submit_code(
 }
 
 #[tauri::command]
-pub async fn agy_sign_in_cancel(state: State<'_, AuthState>) -> Result<(), ()> {
+pub async fn agy_sign_in_cancel(state: State<'_, AuthState>) -> Result<(), String> {
     state.cancel().await;
     Ok(())
 }

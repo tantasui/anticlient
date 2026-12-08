@@ -129,10 +129,7 @@ pub async fn discover_workspaces_and_sessions() -> Result<WorkspaceDiscoveryPayl
             session.title = if !fallback.is_empty() {
                 fallback.chars().take(72).collect()
             } else {
-                format!(
-                    "Session {}",
-                    &session.id.chars().take(8).collect::<String>()
-                )
+                format!("Session {}", session.id.chars().take(8).collect::<String>())
             };
         }
     }
