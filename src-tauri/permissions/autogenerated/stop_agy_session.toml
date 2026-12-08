@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stop-agy-session"
+description = "Enables the stop_agy_session command without any pre-configured scope."
+commands.allow = ["stop_agy_session"]
+
+[[permission]]
+identifier = "deny-stop-agy-session"
+description = "Denies the stop_agy_session command without any pre-configured scope."
+commands.deny = ["stop_agy_session"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-start-agy-session"
+description = "Enables the start_agy_session command without any pre-configured scope."
+commands.allow = ["start_agy_session"]
+
+[[permission]]
+identifier = "deny-start-agy-session"
+description = "Denies the start_agy_session command without any pre-configured scope."
+commands.deny = ["start_agy_session"]

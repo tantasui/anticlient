@@ -1,0 +1,24 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege capabilities for the main Anticlient window: invoke custom agy IPC commands, receive Channel streams, access GTK clipboard helper commands, and open folder/image picker dialogs.",
+  "windows": ["main"],
+  "permissions": [
+    "core:path:default",
+    "core:event:default",
+    "core:window:default",
+    "core:app:default",
+    "core:webview:default",
+    "dialog:allow-open",
+    "allow-start-agy-session",
+    "allow-send-agy-message",
+    "allow-stop-agy-session",
+    "allow-run-agy-subcommand",
+    "allow-prepare-image-attachment",
+    "allow-save-pasted-image",
+    "allow-list-workspace-sessions",
+    "allow-load-session-transcript",
+    "allow-paste-clipboard-image",
+    "allow-write-clipboard-text"
+  ]
+}
