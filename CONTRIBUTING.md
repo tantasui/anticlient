@@ -90,7 +90,7 @@ Use demo data in screenshots: a throwaway folder and made-up prompts, not your o
 
 ## Releases
 
-Maintainers release by bumping `version` in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then pushing a `vX.Y.Z` tag. The release workflow builds the `.deb` and AppImage and opens a draft GitHub release.
+Maintainers release by bumping `version` in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then pushing a `vX.Y.Z` tag. The release workflow builds the `.deb`, `.rpm`, AppImage and tarball and attaches them to a draft GitHub release. To add packages to an existing release, run the workflow from `main` with the `tag` input. The AUR package lives in `packaging/aur/`; see its README for updating it.
 
 ## License
 

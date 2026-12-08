@@ -53,18 +53,27 @@ If `agy` isn't signed in, Anticlient shows a sign-in dialog when it starts. Clic
 
 You can also sign in from a terminal by running `agy` and following the prompt.
 
-## Install as a desktop app
+## Install
 
-Build a `.deb` package and install it:
+Download a package from the [latest release](https://github.com/tantasui/anticlient/releases/latest). All builds are x86_64.
+
+| Distro | File | Install |
+| --- | --- | --- |
+| Debian, Ubuntu and derivatives | `Anticlient_<version>_amd64.deb` | `sudo apt install ./Anticlient_*_amd64.deb` |
+| Fedora, RHEL, openSUSE | `Anticlient-<version>-1.x86_64.rpm` | `sudo dnf install ./Anticlient-*.x86_64.rpm` (openSUSE: `sudo zypper install`) |
+| Any distro | `Anticlient_<version>_amd64.AppImage` | `chmod +x Anticlient_*.AppImage && ./Anticlient_*.AppImage` |
+| Any distro (plain binary) | `anticlient-<version>-linux-x86_64.tar.gz` | Unpack and run `./anticlient`. Needs WebKitGTK 4.1 and GTK 3 installed. |
+
+Each release also has a `SHA256SUMS.txt` for checking your download: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
+
+### Build from source
 
 ```bash
 npm run tauri build -- --bundles deb
 sudo apt install ./src-tauri/target/release/bundle/deb/Anticlient_*_amd64.deb
 ```
 
-If you set `CARGO_TARGET_DIR` (or `build.target-dir` in `~/.cargo/config.toml`), the package is under that directory instead of `src-tauri/target`. The build prints the full path when it finishes.
-
-To update later, pull the latest code and run the same two commands again.
+If you set `CARGO_TARGET_DIR` (or `build.target-dir` in `~/.cargo/config.toml`), the package is under that directory instead of `src-tauri/target`. The build prints the full path when it finishes. To update later, pull the latest code and run the same two commands again.
 
 ## Slash commands
 
