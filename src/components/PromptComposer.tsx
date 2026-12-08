@@ -1,0 +1,467 @@
+import React, { useEffect, useRef, useState } from "react";
+import type {
+  AgentOption,
+  ExecutionMode,
+  ImageAttachment,
+  ModelOption,
+  ReasoningEffort,
+  SessionConfig,
+  SessionStatus,
+} from "../types/agy";
+import {
+  IconArrowUp,
+  IconBolt,
+  IconClock,
+  IconClose,
+  IconPlus,
+  IconSlashBox,
+  IconStop,
+} from "./Icons";
+
+interface PromptComposerProps {
+  disabledNoFolder: boolean;
+  selectedFolderName: string | null;
+  sessionsOpen: boolean;
+  status: SessionStatus;
+  config: SessionConfig;
+  onChangeConfig: (updater: (prev: SessionConfig) => SessionConfig) => void;
+  models: ModelOption[];
+  agents: AgentOption[];
+  attachments: ImageAttachment[];
+  onPickImages: () => Promise<void>;
+  onPasteOrDropFiles: (files: File[]) => Promise<void>;
+  onRemoveAttachment: (path: string) => void;
+  onToggleSessionsPopover: () => void;
+  onStopSession: () => void;
+  onSubmitPrompt: (text: string, asRawJson: boolean) => Promise<void>;
+}
+
+const EFFORTS: ReasoningEffort[] = ["low", "medium", "high", "xhigh", "max"];
+
+type ModePreset =
+  | "default"
+  | "auto"
+  | "accept-edits"
+  | "plan"
+  | "skip-permissions";
+
+function currentModePreset(cfg: SessionConfig): ModePreset {
+  if (cfg.dangerouslySkipPermissions) return "skip-permissions";
+  if (cfg.mode === "accept-edits") return "accept-edits";
+  if (cfg.mode === "plan") return "plan";
+  if (cfg.mode === "auto") return "auto";
+  return "default";
+}
+
+export const PromptComposer: React.FC<PromptComposerProps> = ({
+  disabledNoFolder,
+  selectedFolderName,
+  sessionsOpen,
+  status,
+  config,
+  onChangeConfig,
+  models,
+  agents,
+  attachments,
+  onPickImages,
+  onPasteOrDropFiles,
+  onRemoveAttachment,
+  onToggleSessionsPopover,
+  onStopSession,
+  onSubmitPrompt,
+}) => {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [showFlagsPopover, setShowFlagsPopover] = useState(false);
+  const [rawJsonMode, setRawJsonMode] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isStreaming = status === "STREAMING";
+  const canSend =
+    !disabledNoFolder &&
+    !sending &&
+    (text.trim().length > 0 || (!rawJsonMode && attachments.length > 0));
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === "Escape") {
+        e.preventDefault();
+        if (document.activeElement === textareaRef.current) {
+          textareaRef.current?.blur();
+        } else {
+          textareaRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(180, Math.max(38, el.scrollHeight))}px`;
+  }, [text]);
+
+  const handleSend = async () => {
+    if (!canSend) return;
+    setSending(true);
+    try {
+      await onSubmitPrompt(text.trim(), rawJsonMode);
+      setText("");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void handleSend();
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const files: File[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const it = items[i];
+      if (it && it.type.startsWith("image/")) {
+        const f = it.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (files.length > 0) {
+      e.preventDefault();
+      void onPasteOrDropFiles(files);
+    }
+  };
+
+  const applyModePreset = (preset: ModePreset) => {
+    onChangeConfig((prev) => {
+      if (preset === "skip-permissions") {
+        return { ...prev, dangerouslySkipPermissions: true };
+      }
+      const nextMode: ExecutionMode | null =
+        preset === "default" ? null : preset;
+      return { ...prev, mode: nextMode, dangerouslySkipPermissions: false };
+    });
+  };
+
+  return (
+    <footer className="composer-area" onClick={(e) => e.stopPropagation()}>
+      <div className="composer-box">
+        {showFlagsPopover && (
+          <div className="flags-popover" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: "var(--text-bright)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <span>Session CLI Options</span>
+              <button
+                type="button"
+                className="popover-close-btn"
+                onClick={() => setShowFlagsPopover(false)}
+                title="Close options"
+              >
+                <IconClose size={13} />
+              </button>
+            </div>
+
+            <label className="flag-toggle-row">
+              <span>Terminal sandbox (--sandbox)</span>
+              <input
+                type="checkbox"
+                checked={config.sandbox}
+                onChange={(e) =>
+                  onChangeConfig((p) => ({ ...p, sandbox: e.target.checked }))
+                }
+              />
+            </label>
+
+            <label className="flag-toggle-row">
+              <span>Continue most recent (--continue)</span>
+              <input
+                type="checkbox"
+                checked={config.continueSession}
+                onChange={(e) =>
+                  onChangeConfig((p) => ({
+                    ...p,
+                    continueSession: e.target.checked,
+                    conversation: e.target.checked ? null : p.conversation,
+                  }))
+                }
+              />
+            </label>
+
+            <label className="flag-toggle-row">
+              <span>Create new project (--new-project)</span>
+              <input
+                type="checkbox"
+                checked={config.newProject}
+                onChange={(e) =>
+                  onChangeConfig((p) => ({ ...p, newProject: e.target.checked }))
+                }
+              />
+            </label>
+
+            <label className="flag-toggle-row">
+              <span>Disable slash commands</span>
+              <input
+                type="checkbox"
+                checked={config.disableSlashCommands}
+                onChange={(e) =>
+                  onChangeConfig((p) => ({
+                    ...p,
+                    disableSlashCommands: e.target.checked,
+                  }))
+                }
+              />
+            </label>
+
+            {agents.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Agent (--agent)</span>
+                <select
+                  className="utility-input"
+                  value={config.agent ?? ""}
+                  onChange={(e) =>
+                    onChangeConfig((p) => ({ ...p, agent: e.target.value || null }))
+                  }
+                >
+                  <option value="">Default agent</option>
+                  {agents.map((a) => (
+                    <option key={a.slug} value={a.slug}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Project (--project)</span>
+              <input
+                className="utility-input"
+                placeholder="Optional project ID or name"
+                value={config.project ?? ""}
+                onChange={(e) =>
+                  onChangeConfig((p) => ({ ...p, project: e.target.value || null }))
+                }
+              />
+            </div>
+
+            {isStreaming && (
+              <label className="flag-toggle-row">
+                <span>Send raw NDJSON to stdin</span>
+                <input
+                  type="checkbox"
+                  checked={rawJsonMode}
+                  onChange={(e) => setRawJsonMode(e.target.checked)}
+                />
+              </label>
+            )}
+          </div>
+        )}
+
+        {attachments.length > 0 && (
+          <div className="composer-att-strip">
+            {attachments.map((att) => (
+              <div key={att.path} className="composer-att-chip" title={att.path}>
+                <img src={att.dataUrl} alt={att.name} />
+                <span>{att.name}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveAttachment(att.path)}
+                  title="Remove image"
+                >
+                  <IconClose size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <textarea
+          ref={textareaRef}
+          className="composer-textarea"
+          rows={1}
+          disabled={disabledNoFolder}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
+          placeholder={
+            disabledNoFolder
+              ? "Select a workspace folder above to begin…"
+              : rawJsonMode
+                ? '{"event":"user","message":{"content":"..."}}'
+                : `ctrl esc to focus or unfocus · Ask in ${selectedFolderName ?? "folder"}`
+          }
+        />
+
+        <div className="composer-bottom-row">
+          <div className="composer-left-controls">
+            <button
+              type="button"
+              className="composer-tool-btn"
+              disabled={disabledNoFolder}
+              onClick={() => void onPickImages()}
+              title="Attach reference image (or paste with Ctrl+V / drag & drop)"
+            >
+              <IconPlus size={16} />
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const list = e.target.files;
+                if (list && list.length > 0) {
+                  void onPasteOrDropFiles(Array.from(list));
+                }
+                e.target.value = "";
+              }}
+            />
+
+            <button
+              type="button"
+              className={`composer-tool-btn ${showFlagsPopover ? "active" : ""}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowFlagsPopover((v) => !v);
+              }}
+              title="Session CLI flags & options"
+            >
+              <IconSlashBox size={15} />
+            </button>
+
+            <button
+              type="button"
+              className={`composer-tool-btn ${sessionsOpen ? "active" : ""}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowFlagsPopover(false);
+                onToggleSessionsPopover();
+              }}
+              title="Browse sessions in this folder"
+            >
+              <IconClock size={15} />
+            </button>
+
+            <div className="model-pill-wrap" title="Model & reasoning effort">
+              <select
+                className="model-pill-select"
+                value={config.model ?? ""}
+                onChange={(e) =>
+                  onChangeConfig((p) => ({ ...p, model: e.target.value || null }))
+                }
+              >
+                <option value="">Default Model</option>
+                {models.map((m) => (
+                  <option key={m.slug} value={m.slug}>
+                    {shortModelName(m)}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                className="effort-pill-select"
+                value={config.effort ?? ""}
+                onChange={(e) =>
+                  onChangeConfig((p) => ({
+                    ...p,
+                    effort: (e.target.value || null) as ReasoningEffort | null,
+                  }))
+                }
+                title="Reasoning effort (--effort)"
+              >
+                <option value="">Auto</option>
+                {EFFORTS.map((ef) => (
+                  <option key={ef} value={ef}>
+                    {capitalize(ef)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="composer-right-controls">
+            <label className="mode-selector-wrap" title="Execution mode (--mode)">
+              <IconBolt size={13} />
+              <select
+                className="mode-select"
+                value={currentModePreset(config)}
+                onChange={(e) => applyModePreset(e.target.value as ModePreset)}
+              >
+                <option value="default">Auto</option>
+                <option value="auto">Auto (pinned)</option>
+                <option value="accept-edits">Accept edits</option>
+                <option value="plan">Plan</option>
+                <option value="skip-permissions">Skip perms</option>
+              </select>
+            </label>
+
+            {isStreaming && !canSend ? (
+              <button
+                type="button"
+                className="plum-send-btn plum-stop-btn"
+                onClick={onStopSession}
+                title="Stop active session"
+              >
+                <IconStop size={11} />
+              </button>
+            ) : (
+              <>
+                {isStreaming && (
+                  <button
+                    type="button"
+                    className="composer-tool-btn"
+                    style={{ color: "var(--danger)" }}
+                    onClick={onStopSession}
+                    title="Stop active session"
+                  >
+                    <IconStop size={11} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="plum-send-btn"
+                  disabled={!canSend}
+                  onClick={() => void handleSend()}
+                  title="Send prompt (Enter)"
+                >
+                  <IconArrowUp size={15} />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+};
+
+function shortModelName(m: ModelOption): string {
+  const idx = m.label.lastIndexOf(" (");
+  if (idx > 0 && m.label.endsWith(`(${m.slug})`)) {
+    return m.label.slice(0, idx);
+  }
+  return m.label;
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
