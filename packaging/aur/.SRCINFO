@@ -1,0 +1,22 @@
+pkgbase = anticlient-bin
+	pkgdesc = Lightweight desktop app for the Antigravity CLI (agy)
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/tantasui/anticlient
+	arch = x86_64
+	license = MIT
+	depends = webkit2gtk-4.1
+	depends = gtk3
+	depends = hicolor-icon-theme
+	optdepends = xdg-utils: open the sign-in page in your browser
+	provides = anticlient
+	conflicts = anticlient
+	noextract = anticlient-bin-0.1.0.deb
+	options = !debug
+	options = !strip
+	source = anticlient-bin-0.1.0.deb::https://github.com/tantasui/anticlient/releases/download/v0.1.0/Anticlient_0.1.0_amd64.deb
+	source = LICENSE-0.1.0::https://raw.githubusercontent.com/tantasui/anticlient/v0.1.0/LICENSE
+	sha256sums = 725c9d039a9086f76825fd77edf452a6378fa382aed7c4b8e1e9b370507d2416
+	sha256sums = 72ab63b8883a18773826d629395c13b3f5b3ff5929140b4ce772c99cef8cf410
+
+pkgname = anticlient-bin
